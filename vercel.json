@@ -1,0 +1,17 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "mkdir -p dist && cp index.html privacy.html terms.html disclaimer.html dist/",
+  "outputDirectory": "dist",
+  "cleanUrls": true,
+  "rewrites": [
+    {
+      "source": "/.netlify/functions/detect-edges",
+      "destination": "/api/detect-edges"
+    }
+  ],
+  "functions": {
+    "api/detect-edges.js": {
+      "maxDuration": 30
+    }
+  }
+}
