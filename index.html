@@ -257,67 +257,18 @@ function handleFile(side, file) {
 }
 
 async function processLicense(side, file) {
-  const base64 = await fileToBase64(file);
-  const mediaType = file.type || 'image/jpeg';
-
-  // PATH 1: AI corner detection → perspective warp → shadow removal.
-  // Card fills the frame after warp, so background removal is unnecessary.
   try {
-    setZoneStatus(side, '⏳ Straightening...', 'working');
-     const img = await Promise.race([
-      straighten(base64, mediaType),
-      new Promise(res => setTimeout(() => res(null), 20000))
-    ]);
-    if (img) {
-      state[side] = { img };
-      setZoneStatus(side, '✅ Ready', 'ok');
-      document.getElementById('zone-'+side).className = 'zone ready';
-      checkBothReady();
-      return;
-    }
-  } catch(e) { console.error('straighten failed:', e); }
-
-  // Local fallback: never send the photo to a background-removal service.
-  try {
-    const img = await loadImage('data:' + mediaType + ';base64,' + base64);
+    const base64 = await fileToBase64(file);
+    const img = await loadImage('data:' + (file.type || 'image/jpeg') + ';base64,' + base64);
     state[side] = { img };
-    setZoneStatus(side, '⚠️ Auto-crop unavailable', '');
+    setZoneStatus(side, 'Ready', 'ok');
     document.getElementById('zone-'+side).className = 'zone ready';
-    checkBothReady();
   } catch(e) {
     state[side] = null;
     setZoneStatus(side, 'Please retake photo', '');
     document.getElementById('zone-'+side).className = 'zone';
-    checkBothReady();
   }
-}
-
-// ===== STRAIGHTEN PIPELINE =====
-
-async function straighten(base64, mediaType) {
-  const res = await fetch('/.netlify/functions/detect-corners', {
-    method:'POST', headers:{'Content-Type':'application/json'},
-    body: JSON.stringify({ imageBase64: base64, mediaType })
-  });
-  if (!res.ok) return null;
-  const data = await res.json();
-  const c = data.corners;
-  if (!c || !c.topLeft || !c.topRight || !c.bottomRight || !c.bottomLeft) return null;
-
-  const src = await loadImage('data:' + mediaType + ';base64,' + base64);
-  const W = src.naturalWidth, H = src.naturalHeight;
-
-  const quad = [
-    { x: c.topLeft.x * W,     y: c.topLeft.y * H },
-    { x: c.topRight.x * W,    y: c.topRight.y * H },
-    { x: c.bottomRight.x * W, y: c.bottomRight.y * H },
-    { x: c.bottomLeft.x * W,  y: c.bottomLeft.y * H }
-  ];
-
-  const warped = perspectiveWarp(src, quad, OUT_W, OUT_H);
-  if (!warped) return null;
-  flattenShadows(warped);
-  return loadImage(warped.toDataURL('image/jpeg', 0.95));
+  checkBothReady();
 }
 
 function loadImage(srcUrl) {
