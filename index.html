@@ -277,43 +277,18 @@ async function processLicense(side, file) {
     }
   } catch(e) { console.error('straighten failed:', e); }
 
-  // PATH 2 (fallback): original remove.bg flow
+  // Local fallback: never send the photo to a background-removal service.
   try {
-    setZoneStatus(side, '⏳ Removing background...', 'working');
-    const res = await fetch('/.netlify/functions/detect-edges', {
-      method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({ imageBase64: base64, mediaType })
-    });
-    const data = await res.json();
-    if (data.retake) {
-      setZoneStatus(side,'','');
-      document.getElementById('zone-'+side).className='zone';
-      document.getElementById('prev-'+side).classList.remove('show');
-      document.getElementById('ph-'+side).style.display='';
-      state[side] = null;
-      showRetakeAlert(data.reason, side);
-      return;
-    }
-    if (data.error) throw new Error(data.error);
-    const img = new Image();
-    img.onload = () => {
-      state[side] = { img };
-      setZoneStatus(side, '✅ Ready', 'ok');
-      document.getElementById('zone-'+side).className = 'zone ready';
-      checkBothReady();
-    };
-    img.src = 'data:image/png;base64,' + data.cleanedImage;
+    const img = await loadImage('data:' + mediaType + ';base64,' + base64);
+    state[side] = { img };
+    setZoneStatus(side, '⚠️ Auto-crop unavailable', '');
+    document.getElementById('zone-'+side).className = 'zone ready';
+    checkBothReady();
   } catch(e) {
-    // Final fallback: use original photo as-is
-    const url = URL.createObjectURL(file);
-    const img = new Image();
-    img.onload = () => {
-      state[side] = { img };
-      setZoneStatus(side, '⚠️ Auto-fix unavailable', '');
-      document.getElementById('zone-'+side).className = 'zone ready';
-      checkBothReady();
-    };
-    img.src = url;
+    state[side] = null;
+    setZoneStatus(side, 'Please retake photo', '');
+    document.getElementById('zone-'+side).className = 'zone';
+    checkBothReady();
   }
 }
 
